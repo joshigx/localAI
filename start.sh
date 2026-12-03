@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts a local AI model with llama.cpp + Vulkan on the RX 7600.
+# Starts a local AI model with llama.cpp + Vulkan on an 8 GB GPU (reference system: AMD RX 7600).
 # Chat in the browser: http://localhost:8080   (stop with Ctrl+C)
 #
 #   ./start.sh code            -> Qwen3.5 9B for coding (OpenCode / claude-local), 64k context
@@ -12,7 +12,7 @@
 #
 # With thinking: more thorough, but every answer takes noticeably longer.
 # Overview with measurements:  ./start.sh help
-# The old German names still work: schnell = fast, frei = free, unzensiert = uncensored, hilfe = help.
+# German aliases also work: schnell = fast, frei = free, unzensiert = uncensored, hilfe = help.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -67,12 +67,12 @@ model_status() { [[ -f "models/$1" ]] && echo "✓ $1" || echo "✗ $1 missing �
 
 show_help() {
   cat <<EOF
-Local AI on the RX 7600 (8 GB) – starts llama-server, chat at http://localhost:8080
+Local AI on an 8 GB GPU – starts llama-server, chat at http://localhost:8080
 
 Usage:  ./start.sh [MODE] [fast]
         ./start.sh help             this overview
 
-MODES (measured on Dec 3, 2026 on this GPU)
+MODES (measured on Dec 3, 2026 on the reference system: AMD RX 7600, 8 GB)
 
   code        Qwen3.5 9B – for CODING
               $(model_status Qwen3.5-9B-IQ4_XS.gguf) (5.2 GB) · 44 tokens/s · reads ~1000 tokens/s · 64k context

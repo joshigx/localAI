@@ -1,6 +1,10 @@
-# Local AI on an RX 7600 (8 GB)
+# Local AI on an 8 GB GPU
 
-llama.cpp via Vulkan, running entirely on the GPU (AMD Radeon RX 7600, 8 GB VRAM, Manjaro).
+Run local language models with llama.cpp via Vulkan, entirely on the GPU: for coding (OpenCode / Claude Code),
+for chatting in the browser with web search and Python, and with models without Chinese state propaganda or without refusals.
+
+Built and measured on a reference system: AMD Radeon RX 7600 (8 GB VRAM) under Manjaro Linux, with the desktop using
+~1.5 GB of the VRAM. All speeds and context sizes below come from that system.
 Four models, downloaded automatically into `models/` (ignored by Git):
 
 | Mode | Model | File | Use for | Speed (measured) |
@@ -11,7 +15,7 @@ Four models, downloaded automatically into `models/` (ignored by Git):
 | `uncensored` | Huihui-Qwen3.5 9B abliterated | `Huihui-Qwen3.5-9B-abliterated.i1-IQ4_XS.gguf` (5.1 GB) | refuses nothing | ~42 tokens/s, 64k context |
 
 `./start.sh help` shows all modes with their measurements and whether each model file is present.
-The old German command names (`schnell`, `frei`, `unzensiert`, `hilfe`) still work as aliases.
+German aliases also work: `schnell` = `fast`, `frei` = `free`, `unzensiert` = `uncensored`, `hilfe` = `help`.
 
 ## Quick start
 
@@ -44,12 +48,17 @@ Tip: to call them from anywhere, link them into a folder on your `PATH`, e.g.
 
 Both launchers use their own slim profile. Your normal `opencode` and your normal `claude` stay unchanged.
 
-- **opencode-local** additionally loads `opencode-local.json`. It makes the local model the default and switches off the
-  MCP server `rea`, whose tools alone take about 70,000 tokens. **LSP** and **formatters** are switched on as well: LSP reports
+- **opencode-local** additionally loads `opencode-local.json`. It makes the local model the default and switches on
+  **LSP** and **formatters**: LSP reports
   type and syntax errors back to the model after every edit (e.g. from the TypeScript compiler); this was tested. Neither costs
   context at startup, only the error reports after edits count. The formatter reformats changed files completely if the project
   has one (e.g. prettier), which produces large diffs in previously unformatted projects. Turn it off with `"formatter": false`.
   OpenCode 2.x no longer runs LSP, so stay on 1.x for now.
+- **MCP servers from your global OpenCode config are still loaded**, and each one adds its tool definitions to the
+  small 64k context. Switch off large ones in `opencode-local.json` under `"mcp"`. The included entry `rea` is an
+  example of that: on the reference system, that server's tools alone took about 70,000 tokens, more than the whole
+  context. If you don't have a server called `rea`, the entry does nothing. Symptom of an overflow: the tool seems to
+  hang and the server log shows `exceeds the available context size`.
 - Also switched on, both tested: **Context7** (current library documentation, MCP server in `opencode-local.json`, ~1,700 tokens)
   and **web search** via Exa (`OPENCODE_ENABLE_EXA=1` in the launcher, ~500 tokens). Both are external services and receive the
   search queries the model writes. To turn them off: Context7 with `"enabled": false`, web search by deleting the line
@@ -101,7 +110,8 @@ Tested on Dec 3, 2026: the model searched on its own and correctly named the cur
 | Bonsai (no mode) | ✅ yes (11–28 s) |
 | `free` | ❌ no, not even when explicitly asked. The fine-tuning broke its tool use. |
 
-Bonsai in German: good content, but with grammar mistakes, a consequence of the 1-bit compression. English is probably better (not tested).
+Tested in German: Bonsai's answers were good in content, but had grammar mistakes, a consequence of the 1-bit compression.
+English is probably better (not tested).
 
 ### Python in the browser chat
 
@@ -118,7 +128,8 @@ Before each call the UI asks for permission.
 
 Test on Dec 3, 2026 (`uncensored`): 987654321 × 123456789 came out exactly (…269). With the JavaScript sandbox it had been …260
 before, because JavaScript rounds large numbers. The model solved the integral of x²·sin(x) exactly with sympy (π² − 4).
-Recommendation: in Settings → Developer, turn off the "JavaScript sandbox tool" so the model doesn't reach for JavaScript.
+The chat UI also has an optional "JavaScript sandbox tool" (Settings → Developer, off by default). Leave it off when
+Python is available: otherwise the model may use JavaScript instead, and JavaScript rounds large numbers.
 
 ### Censorship in the Chinese models
 
@@ -144,12 +155,26 @@ comes after about 40 s. For political facts, `free` is the better choice.
 
 ## Setup
 
-1. `sudo pacman -S llama-cpp ggml-vulkan` (for Python in the chat also `podman`, already installed here)
-2. Done. **`start.sh` downloads the models automatically** into `models/` the first time a mode is started.
-   Each file is pinned to a fixed revision on Hugging Face and checked with SHA-256 after the download.
-   An interrupted download (`*.part`) resumes on the next start.
-   If there isn't enough free space (file size + 1 GB reserve), the script stops beforehand with a message.
-   Source, revision and checksum are in the function `model_source()` in `start.sh`.
+Requirements:
+
+- A GPU with Vulkan support and **8 GB of VRAM**; the model and context sizes are chosen for that. Other GPUs work too,
+  but the measured speeds won't match.
+- **llama.cpp with the Vulkan backend**, a recent build (tested: build 12110 from November 2026). Older builds may lack
+  Bonsai's 1-bit format, `--tools-runtime` or `strftime_now` in chat templates. `llama-server` must be on your `PATH`.
+  - Arch / Manjaro: `sudo pacman -S llama-cpp ggml-vulkan`
+  - Other systems: a prebuilt Vulkan build from the [llama.cpp releases](https://github.com/ggml-org/llama.cpp/releases),
+    or build it yourself with `cmake -B build -DGGML_VULKAN=ON`
+- `curl` and `sha256sum` for the downloads, and about **20 GB of free disk space** for all four models.
+- Optional:
+  - `podman` for Python in the browser chat (tested: 6.2), rootless is enough
+  - [OpenCode](https://opencode.ai) 1.x for `opencode-local` (tested: 1.18.35)
+  - [Claude Code](https://claude.com/claude-code) for `claude-local` (tested: 2.1.335)
+
+Then just run `./start.sh`. **It downloads the models automatically** into `models/` the first time a mode is started.
+Each file is pinned to a fixed revision on Hugging Face and checked with SHA-256 after the download.
+An interrupted download (`*.part`) resumes on the next start.
+If there isn't enough free space (file size + 1 GB reserve), the script stops beforehand with a message.
+Source, revision and checksum are in the function `model_source()` in `start.sh`.
 
 | File | Source | Size |
 |---|---|---|

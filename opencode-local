@@ -2,9 +2,9 @@
 # OpenCode with the local model (llama-server on port 8080).
 # Start it first in another terminal:  ./start.sh code
 #
-# Additionally loads opencode-local.json: local model as default, LSP, formatters and Context7 on,
-# and the MCP server "rea" off, because its tools alone take about 70,000 tokens
-# and don't fit into the local context.
+# Additionally loads opencode-local.json: local model as default, LSP, formatters and Context7 on.
+# MCP servers from your global OpenCode config still load and fill the small context;
+# switch large ones off in opencode-local.json under "mcp" (the entry "rea" there is an example).
 # Your normal `opencode` stays unchanged.
 set -euo pipefail
 HERE="$(dirname "$(readlink -f "$0")")"
