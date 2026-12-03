@@ -149,3 +149,24 @@ If a model is already running on port 8080, `start.sh` says so instead of failin
 ## API
 
 The server speaks the OpenAI API (`/v1/chat/completions`) and the Anthropic API (`/v1/messages`) at `http://localhost:8080`.
+
+## Security
+
+`start.sh` binds the server to `127.0.0.1`, so it is only reachable from this machine. **Don't change `--host` to
+`0.0.0.0`** (or otherwise expose port 8080): the server has no API key and runs experimental features
+(`--ui-mcp-proxy`, `--tools`). Anyone on the network could then use your model, use the server as a proxy to other
+websites, and run commands in the Python container. The container itself has no internet access and no access to
+your files, but it is still not meant to be shared.
+
+## License
+
+The scripts, configuration and documentation in this repository are released under the [MIT License](LICENSE).
+
+Exception: the chat templates in [`templates/`](templates/) are modified versions of the templates shipped with the
+models below and remain under the **Apache License 2.0**. See [`templates/NOTICE`](templates/NOTICE) for their origin,
+the original notices and the changes made, and [`templates/LICENSE-Apache-2.0.txt`](templates/LICENSE-Apache-2.0.txt).
+
+The models themselves are not part of this repository; `start.sh` downloads them from Hugging Face. They are licensed
+by their authors (all four under Apache 2.0 at the time of writing): Qwen3.5 by Alibaba Cloud (Qwen team), Bonsai by
+Prism ML (built from Qwen3.6-27B by Alibaba Cloud), ReAligned by Lazarus AI, and the abliterated model by huihui-ai,
+quantized by mradermacher and Unsloth. Created using Bonsai by Prism ML.

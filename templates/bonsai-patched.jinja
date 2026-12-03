@@ -1,3 +1,7 @@
+{#- Modified version of the chat template from prism-ml/Bonsai-27B-gguf (Copyright 2026-present Prism ML, Inc.; built from Qwen3.6-27B, Copyright 2026 Alibaba Cloud).
+    Licensed under the Apache License 2.0 (see templates/LICENSE-Apache-2.0.txt and templates/NOTICE).
+    Changed in 2026 by joshigx: system messages mid-conversation, today's date, Python sandbox hint.
+    All changes are marked with "Patched:". -#}
 {%- set image_count = namespace(value=0) %}
 {%- set video_count = namespace(value=0) %}
 {%- macro render_content(content, do_vision_count, is_system_content=false) %}

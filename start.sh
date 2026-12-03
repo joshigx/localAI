@@ -241,6 +241,8 @@ echo "Chat in the browser: http://localhost:8080   (stop with Ctrl+C)"
 # --ui-mcp-proxy        enables tools (MCP) in the chat UI. Deliberately NOT --agent:
 #                       that would also give the model file access and commands on this machine.
 # --tools/--tools-runtime  only exec_shell_command, and inside the container localai-python instead of on this machine
+# --host 127.0.0.1      only reachable from this machine. Do NOT change to 0.0.0.0: there is no API key, and anyone on
+#                       the network could use the model, the MCP proxy and the Python container (see README, Security).
 exec llama-server \
   -m "$FILE" "${EXTRA[@]}" \
   --ui-config-file "$UI_CONFIG" --ui-mcp-proxy "${PYTHON_TOOL[@]}" \

@@ -1,0 +1,42 @@
+Chat templates in this folder
+=============================
+
+The *.jinja files in this folder are modified versions of the chat templates
+that ship inside the following GGUF model files. The originals are licensed
+under the Apache License 2.0; these modified versions are distributed under the
+same license (see LICENSE-Apache-2.0.txt in this folder).
+
+qwen3.5-patched.jinja
+  Source:  chat template of Qwen3.5-9B-IQ4_XS.gguf from
+           https://huggingface.co/unsloth/Qwen3.5-9B-GGUF
+           (based on https://huggingface.co/Qwen/Qwen3.5-9B)
+  Notice:  Copyright 2026 Alibaba Cloud. Licensed under the Apache License 2.0.
+
+uncensored-patched.jinja
+  Source:  chat template of Huihui-Qwen3.5-9B-abliterated.i1-IQ4_XS.gguf from
+           https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-i1-GGUF
+           (based on https://huggingface.co/huihui-ai/Huihui-Qwen3.5-9B-abliterated,
+           derived from https://huggingface.co/Qwen/Qwen3.5-9B)
+  Notice:  Copyright 2026 Alibaba Cloud. Licensed under the Apache License 2.0.
+
+bonsai-patched.jinja
+  Source:  chat template of Bonsai-27B-Q1_0.gguf from
+           https://huggingface.co/prism-ml/Bonsai-27B-gguf
+  Notice (from the original NOTICE.txt):
+           This software is copyright 2026-present Prism ML, Inc. It is available
+           under the Apache 2.0 license.
+           If you publicly deploy or redistribute this software, we would
+           appreciate attribution such as: "Created using Bonsai by Prism ML."
+           This software is built from Qwen3.6-27B, Copyright 2026 Alibaba Cloud,
+           which is available under the Apache 2.0 License:
+           https://huggingface.co/Qwen/Qwen3.6-27B/blob/main/LICENSE
+
+Changes made (2026, joshigx), identical in all three files:
+  1. A system message in the middle of a conversation is inserted in place
+     instead of raising "System message must be at the beginning"
+     (needed for Claude Code).
+  2. Today's date (strftime_now) is added to the system block, with a note not
+     to put guessed years into search queries.
+  3. If a tool named exec_shell_command is present, a note is added that it
+     runs in an isolated Python sandbox and should be used for calculations.
+All changed places are marked with the comment "Patched:" in the files.
