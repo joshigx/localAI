@@ -3,14 +3,14 @@
   "provider": {
     "llamacpp": {
       "npm": "@ai-sdk/openai-compatible",
-      "name": "llama.cpp (lokal)",
+      "name": "llama.cpp (local)",
       "options": {
         "baseURL": "http://127.0.0.1:8080/v1",
         "apiKey": "local"
       },
       "models": {
         "qwen3.5-9b": {
-          "name": "Qwen3.5 9B (lokal)",
+          "name": "Qwen3.5 9B (local)",
           "limit": {
             "context": 65536,
             "output": 16384

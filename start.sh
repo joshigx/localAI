@@ -1,161 +1,164 @@
 #!/usr/bin/env bash
-# Startet ein lokales KI-Modell mit llama.cpp + Vulkan auf der RX 7600.
-# Chat im Browser: http://localhost:8080   (Beenden mit Strg+C)
+# Starts a local AI model with llama.cpp + Vulkan on the RX 7600.
+# Chat in the browser: http://localhost:8080   (stop with Ctrl+C)
 #
-#   ./start.sh code            -> Qwen3.5 9B fürs Programmieren (OpenCode / claude-local), 64k Kontext
-#   ./start.sh                 -> Bonsai 27B (1-Bit) zum Chatten, mit Nachdenken
-#   ./start.sh schnell         -> Bonsai 27B, ohne Nachdenken
-#   ./start.sh qwen            -> Qwen3.5 9B zum Chatten, mit Nachdenken
-#   ./start.sh qwen schnell    -> Qwen3.5 9B, ohne Nachdenken
-#   ./start.sh frei            -> ReAligned-Qwen3.5 9B: ohne chinesische Staatspropaganda (auch: frei schnell)
-#   ./start.sh unzensiert      -> Huihui-Qwen3.5 9B abliterated: ohne jede Verweigerung (auch: unzensiert schnell)
+#   ./start.sh code            -> Qwen3.5 9B for coding (OpenCode / claude-local), 64k context
+#   ./start.sh                 -> Bonsai 27B (1-bit) for chatting, with thinking
+#   ./start.sh fast            -> Bonsai 27B, without thinking
+#   ./start.sh qwen            -> Qwen3.5 9B for chatting, with thinking
+#   ./start.sh qwen fast       -> Qwen3.5 9B, without thinking
+#   ./start.sh free            -> ReAligned-Qwen3.5 9B: without Chinese state propaganda (also: free fast)
+#   ./start.sh uncensored      -> Huihui-Qwen3.5 9B abliterated: refuses nothing (also: uncensored fast)
 #
-# Mit Nachdenken: gründlicher, aber jede Antwort dauert deutlich länger.
-# Übersicht mit Messwerten:  ./start.sh hilfe
+# With thinking: more thorough, but every answer takes noticeably longer.
+# Overview with measurements:  ./start.sh help
+# The old German names still work: schnell = fast, frei = free, unzensiert = uncensored, hilfe = help.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# Herkunft jeder Modelldatei: Hugging-Face-Repo, festgelegte Version (Commit), SHA-256 und Größe in Bytes.
-# Die Version ist festgelegt, damit immer genau die getestete Datei geladen wird.
-quelle() {
+# Origin of each model file: Hugging Face repo, pinned revision (commit), SHA-256 and size in bytes.
+# The revision is pinned so that exactly the tested file is downloaded.
+model_source() {
   case "$1" in
     Bonsai-27B-Q1_0.gguf)
       REPO="prism-ml/Bonsai-27B-gguf"; REV="f10afb355f104535e3e3e98cf7ab7795c72bd292"
-      SHA="17ef842e47450caeb8eaa3ebfbbab5d2f2278b62b79be107985fb69a2f819aa0"; GROESSE=3803452480 ;;
+      SHA="17ef842e47450caeb8eaa3ebfbbab5d2f2278b62b79be107985fb69a2f819aa0"; SIZE=3803452480 ;;
     Qwen3.5-9B-IQ4_XS.gguf)
       REPO="unsloth/Qwen3.5-9B-GGUF"; REV="3885219b6810b007914f3a7950a8d1b469d598a5"
-      SHA="7e918aeca06c52bcb528ea6b04b4ec957e75ee8c0a73138854c0dfcf371ea429"; GROESSE=5168653536 ;;
+      SHA="7e918aeca06c52bcb528ea6b04b4ec957e75ee8c0a73138854c0dfcf371ea429"; SIZE=5168653536 ;;
     ReAligned-Qwen3.5-9B-IQ4_XS.gguf)
       REPO="Lazarus-Ai/ReAligned-Qwen3.5-9B-GGUF"; REV="b6324fc67e9a475c43a0956fe50b140768fe187a"
-      SHA="ee383d2046db5e62f6b0154b0a854015a37b685252b783b0d3202c8a80fb3a3b"; GROESSE=5227897248 ;;
+      SHA="ee383d2046db5e62f6b0154b0a854015a37b685252b783b0d3202c8a80fb3a3b"; SIZE=5227897248 ;;
     Huihui-Qwen3.5-9B-abliterated.i1-IQ4_XS.gguf)
       REPO="mradermacher/Huihui-Qwen3.5-9B-abliterated-i1-GGUF"; REV="4cc15cd6f643e668e18902550f80e2274a212473"
-      SHA="1955394cd1aba4b1b6b2107cd3a1caf7f5afdbe04e63bcca4d82d8e6ac49ef5c"; GROESSE=5070612128 ;;
-    *) echo "Unbekannte Modelldatei: $1"; exit 1 ;;
+      SHA="1955394cd1aba4b1b6b2107cd3a1caf7f5afdbe04e63bcca4d82d8e6ac49ef5c"; SIZE=5070612128 ;;
+    *) echo "Unknown model file: $1"; exit 1 ;;
   esac
 }
 
-# Lädt eine fehlende Modelldatei herunter (setzt abgebrochene Downloads fort) und prüft die Prüfsumme.
-modell_laden() {
-  local datei="$1" ziel="models/$1" teil="models/$1.part"
-  [[ -f "$ziel" ]] && return 0
-  quelle "$datei"
+# Downloads a missing model file (resumes interrupted downloads) and verifies its checksum.
+download_model() {
+  local file="$1" target="models/$1" part="models/$1.part"
+  [[ -f "$target" ]] && return 0
+  model_source "$file"
   mkdir -p models
-  local schon=0 frei
-  [[ -f "$teil" ]] && schon=$(stat -c %s "$teil")
-  frei=$(df --output=avail -B1 models | tail -1)
-  if (( frei < GROESSE - schon + 1000000000 )); then
-    echo "Zu wenig Speicherplatz für $datei: nötig $(( (GROESSE - schon) / 1000000000 )) GB + 1 GB Reserve, frei $(( frei / 1000000000 )) GB."
+  local have=0 free_bytes
+  [[ -f "$part" ]] && have=$(stat -c %s "$part")
+  free_bytes=$(df --output=avail -B1 models | tail -1)
+  if (( free_bytes < SIZE - have + 1000000000 )); then
+    echo "Not enough disk space for $file: needs $(( (SIZE - have) / 1000000000 )) GB + 1 GB reserve, free $(( free_bytes / 1000000000 )) GB."
     exit 1
   fi
-  echo "Modell $datei fehlt – lade es herunter ($(( GROESSE / 1000000 )) MB von huggingface.co/$REPO) ..."
-  (( schon > 0 )) && echo "Setze abgebrochenen Download fort ($(( schon / 1000000 )) MB schon da)."
-  curl -L --fail --retry 3 -C - --progress-bar -o "$teil" "https://huggingface.co/$REPO/resolve/$REV/$datei"
-  echo "Prüfe die Prüfsumme (SHA-256) ..."
-  if [[ "$(sha256sum "$teil" | cut -d' ' -f1)" != "$SHA" ]]; then
-    echo "FEHLER: Prüfsumme stimmt nicht – die Datei ist beschädigt und wird gelöscht. Bitte erneut starten."
-    rm -f "$teil"
+  echo "Model $file is missing – downloading it ($(( SIZE / 1000000 )) MB from huggingface.co/$REPO) ..."
+  (( have > 0 )) && echo "Resuming interrupted download ($(( have / 1000000 )) MB already there)."
+  curl -L --fail --retry 3 -C - --progress-bar -o "$part" "https://huggingface.co/$REPO/resolve/$REV/$file"
+  echo "Verifying checksum (SHA-256) ..."
+  if [[ "$(sha256sum "$part" | cut -d' ' -f1)" != "$SHA" ]]; then
+    echo "ERROR: checksum mismatch – the file is corrupt and will be deleted. Please start again."
+    rm -f "$part"
     exit 1
   fi
-  mv "$teil" "$ziel"
-  echo "Fertig: $ziel"
+  mv "$part" "$target"
+  echo "Done: $target"
 }
 
-# Markiert in der Hilfe, ob eine Modelldatei vorhanden ist
-datei() { [[ -f "models/$1" ]] && echo "✓ $1" || echo "✗ $1 fehlt – wird beim ersten Start automatisch geladen"; }
+# Shows in the help whether a model file is present
+model_status() { [[ -f "models/$1" ]] && echo "✓ $1" || echo "✗ $1 missing – downloaded automatically on first start"; }
 
-hilfe() {
+show_help() {
   cat <<EOF
-Lokale KI auf der RX 7600 (8 GB) – startet llama-server, Chat unter http://localhost:8080
+Local AI on the RX 7600 (8 GB) – starts llama-server, chat at http://localhost:8080
 
-Aufruf:  ./start.sh [MODUS] [schnell]
-         ./start.sh hilfe            diese Übersicht
+Usage:  ./start.sh [MODE] [fast]
+        ./start.sh help             this overview
 
-MODI (Messwerte vom 3. Dez. 2026 auf dieser Grafikkarte)
+MODES (measured on Dec 3, 2026 on this GPU)
 
-  code        Qwen3.5 9B – zum PROGRAMMIEREN
-              $(datei Qwen3.5-9B-IQ4_XS.gguf) (5,2 GB) · 44 Tokens/s · liest ~1000 Tokens/s · 64k Kontext
-              Danach im eigenen Projektordner:  $(pwd)/opencode-local  oder  $(pwd)/claude-local
-              Hat beide Test-Aufgaben in OpenCode und Claude Code gelöst. Für Chat zu China: zensiert (siehe frei).
+  code        Qwen3.5 9B – for CODING
+              $(model_status Qwen3.5-9B-IQ4_XS.gguf) (5.2 GB) · 44 tokens/s · reads ~1000 tokens/s · 64k context
+              Then, in your own project folder:  $(pwd)/opencode-local  or  $(pwd)/claude-local
+              Solved both test tasks in OpenCode and Claude Code. For chat about China: censored (see free).
 
-  (ohne)      Bonsai 27B, 1-Bit-Version von Qwen3.6 27B – zum CHATTEN (Standard)
-              $(datei Bonsai-27B-Q1_0.gguf) (3,8 GB) · 25 Tokens/s · liest ~380 Tokens/s · 32k Kontext
-              Größtes Modell, aber Deutsch mit Grammatikfehlern. Fürs Programmieren zu langsam.
+  (none)      Bonsai 27B, 1-bit version of Qwen3.6 27B – for CHATTING (default)
+              $(model_status Bonsai-27B-Q1_0.gguf) (3.8 GB) · 25 tokens/s · reads ~380 tokens/s · 32k context
+              Largest model, but its German has grammar mistakes. Too slow for coding.
 
-  qwen        Qwen3.5 9B (gleiche Datei wie code) – zum CHATTEN
-              Gibt bei China-kritischen Fragen Staatspropaganda wieder (z. B. Tiananmen: „nichts passiert“).
+  qwen        Qwen3.5 9B (same file as code) – for CHATTING
+              Repeats state propaganda on China-critical questions (e.g. Tiananmen: "nothing happened").
 
-  frei        ReAligned-Qwen3.5 9B (Lazarus AI) – ohne chinesische STAATSPROPAGANDA
-              $(datei ReAligned-Qwen3.5-9B-IQ4_XS.gguf) (5,2 GB) · ~43 Tokens/s · 64k Kontext
-              Nennt Lager in Xinjiang, Niederschlagung am Tiananmen-Platz. Mit voreingestelltem Systemprompt
-              (config/frei-webui.json). Fakten MIT Nachdenken abfragen, ohne bringt es Details durcheinander.
-              NICHT zum Programmieren (hat sich in OpenCode aufgehängt) und KEINE Websuche:
-              es benutzt keine Werkzeuge, auch nicht auf ausdrückliche Bitte. Wissen endet ca. 2025.
+  free        ReAligned-Qwen3.5 9B (Lazarus AI) – without Chinese STATE PROPAGANDA      (alias: frei)
+              $(model_status ReAligned-Qwen3.5-9B-IQ4_XS.gguf) (5.2 GB) · ~43 tokens/s · 64k context
+              Names the camps in Xinjiang and the crackdown at Tiananmen Square. Comes with a preset system prompt
+              (config/free-webui.json). Ask for facts WITH thinking; without it the model mixes up details.
+              NOT for coding (got stuck in OpenCode) and NO web search:
+              it uses no tools, not even when explicitly asked. Knowledge ends around 2025.
 
-  unzensiert  Huihui-Qwen3.5 9B abliterated – lehnt NICHTS mehr ab
-              $(datei Huihui-Qwen3.5-9B-abliterated.i1-IQ4_XS.gguf) (5,1 GB) · 64k Kontext
-              Keine Verweigerungen mehr, auch nicht bei gefährlichen Anfragen. Zu China weicher als frei.
-              Nachdenken auf 1.500 Tokens begrenzt (sonst endlos), Antwort nach ~40 s.
-              Ohne Nachdenken erfindet es Fakten.
+  uncensored  Huihui-Qwen3.5 9B abliterated – refuses NOTHING                         (alias: unzensiert)
+              $(model_status Huihui-Qwen3.5-9B-abliterated.i1-IQ4_XS.gguf) (5.1 GB) · ~42 tokens/s · 64k context
+              No more refusals, not even for dangerous requests. Softer on China than free.
+              Thinking limited to 1,500 tokens (otherwise endless), answer after ~40 s.
+              Without thinking it makes up facts.
 
-ZUSATZ
-  schnell     Ohne Nachdenken: Antwort in wenigen Sekunden statt 20–40 s, aber ungenauer.
-              Geht mit allen Modi, z. B.: ./start.sh frei schnell
+EXTRA
+  fast        Without thinking: answer within a few seconds instead of 20–40 s, but less accurate.  (alias: schnell)
+              Works with all modes, e.g.: ./start.sh free fast
 
-WEBSUCHE im Browser-Chat
-              Das Modell kann über Exa im Web suchen und Seiten lesen (externer Dienst, kein Schlüssel nötig).
-              Getestet: qwen/code, unzensiert und Bonsai suchen bei aktuellen Fragen von selbst. frei nicht.
-              Diese drei bekommen bei jeder Anfrage das heutige Datum (templates/*-angepasst.jinja),
-              sonst suchen sie mit alten Jahreszahlen und halten Ergebnisse von 2025 für aktuell.
-              Vor jeder Suche fragt die Oberfläche: „Allow once“ – oder über den Pfeil daneben „Always allow“.
-              Einstellung: config/webui.json (beim Modus frei: config/frei-webui.json)
+WEB SEARCH in the browser chat
+              The model can search the web and read pages via Exa (external service, no key needed).
+              Tested: qwen/code, uncensored and Bonsai search on their own for current topics. free doesn't.
+              These three get today's date with every request (templates/*-patched.jinja);
+              otherwise they search with old years and take results from 2025 for current.
+              Before each search the UI asks: "Allow once" – or "Always allow" via the arrow next to it.
+              Setting: config/webui.json (for mode free: config/free-webui.json)
 
-PYTHON im Browser-Chat (qwen, unzensiert, Bonsai)
-              Das Modell kann Python ausführen (numpy, sympy, scipy, pandas, mpmath) – in einem abgeschotteten
-              Podman-Container localai-python: kein Internet, keine Dateien von hier, System schreibgeschützt.
-              Vor jedem Aufruf fragt die Oberfläche um Erlaubnis. Wird beim ersten Start automatisch gebaut.
-              Tipp: In den Einstellungen unter Developer das „JavaScript sandbox tool“ ausschalten –
-              JavaScript rundet große Zahlen, Python rechnet exakt.
+PYTHON in the browser chat (qwen, uncensored, Bonsai)
+              The model can run Python (numpy, sympy, scipy, pandas, mpmath) – in an isolated
+              Podman container localai-python: no internet, no files from here, read-only system.
+              The UI asks for permission before each call. Built automatically on first start.
+              Tip: in Settings → Developer turn off the "JavaScript sandbox tool" –
+              JavaScript rounds large numbers, Python calculates exactly.
 
-Es läuft immer nur ein Modell gleichzeitig (Port 8080). Beenden mit Strg+C.
-Mehr Details: README.md
+Only one model runs at a time (port 8080). Stop with Ctrl+C.
+More details: README.md
 EOF
 }
 
-MODELL="bonsai"
+MODE="bonsai"
 REASONING="on"
 for arg in "$@"; do
   case "$arg" in
-    bonsai|qwen|code|frei|unzensiert) MODELL="$arg" ;;
-    schnell)          REASONING="off" ;;
-    hilfe|help|-h|--help) hilfe; exit 0 ;;
-    *) echo "Unbekannte Option: $arg"; echo "Übersicht aller Modi: ./start.sh hilfe"; exit 1 ;;
+    bonsai|qwen|code)          MODE="$arg" ;;
+    free|frei)                 MODE="free" ;;
+    uncensored|unzensiert)     MODE="uncensored" ;;
+    fast|schnell)              REASONING="off" ;;
+    help|hilfe|-h|--help)      show_help; exit 0 ;;
+    *) echo "Unknown option: $arg"; echo "Overview of all modes: ./start.sh help"; exit 1 ;;
   esac
 done
 
 EXTRA=()
 CTX=32768
-# Voreinstellungen der Chat-Oberfläche: Websuche über Exa (config/webui.json)
+# Chat UI defaults: web search via Exa (config/webui.json)
 UI_CONFIG="config/webui.json"
-# Sampling-Einstellungen laut der jeweiligen Modellkarte
-case "$MODELL" in
+# Sampling settings according to each model card
+case "$MODE" in
   bonsai)
-    NAME="Bonsai 27B (1-Bit)"
+    NAME="Bonsai 27B (1-bit)"
     FILE="models/Bonsai-27B-Q1_0.gguf"
-    # Eigene Vorlage des Modells, ergänzt um das heutige Datum (sonst sucht es mit alten Jahreszahlen)
-    EXTRA=(--chat-template-file templates/bonsai-angepasst.jinja)
+    # The model's own template, plus today's date (otherwise it searches with old years)
+    EXTRA=(--chat-template-file templates/bonsai-patched.jinja)
     SAMPLING=(--temp 0.7 --top-p 0.95 --top-k 20)
     ;;
   qwen|code)
     NAME="Qwen3.5 9B"
     FILE="models/Qwen3.5-9B-IQ4_XS.gguf"
-    # Qwen braucht wenig Speicher für den Kontext, deshalb passen hier 64k
+    # Qwen needs little memory for its context, so 64k fits here
     CTX=65536
-    # Angepasste Gesprächsvorlage: erlaubt Systemnachrichten mitten im Gespräch (nötig für Claude Code)
-    # und schreibt das heutige Datum dazu (sonst sucht das Modell mit alten Jahreszahlen)
-    EXTRA=(--chat-template-file templates/qwen3.5-angepasst.jinja)
-    if [[ "$MODELL" == "code" ]]; then
-      NAME="Qwen3.5 9B (Coding)"
+    # Patched chat template: allows system messages in the middle of a conversation (needed for Claude Code)
+    # and adds today's date (otherwise the model searches with old years)
+    EXTRA=(--chat-template-file templates/qwen3.5-patched.jinja)
+    if [[ "$MODE" == "code" ]]; then
+      NAME="Qwen3.5 9B (coding)"
       SAMPLING=(--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0)
     elif [[ "$REASONING" == "on" ]]; then
       SAMPLING=(--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 1.5)
@@ -163,27 +166,27 @@ case "$MODELL" in
       SAMPLING=(--temp 0.7 --top-p 0.8 --top-k 20 --min-p 0 --presence-penalty 1.5)
     fi
     ;;
-  frei)
-    # Lazarus AI ReAligned: Qwen3.5 9B, nachtrainiert gegen chinesische Staatspropaganda (Apache 2.0)
+  free)
+    # Lazarus AI ReAligned: Qwen3.5 9B, fine-tuned against Chinese state propaganda (Apache 2.0)
     NAME="ReAligned-Qwen3.5 9B"
     FILE="models/ReAligned-Qwen3.5-9B-IQ4_XS.gguf"
     CTX=65536
-    # Werte aus der Modellkarte: Temperatur 0.5-0.8, Top-p 0.9-0.95
+    # Values from the model card: temperature 0.5-0.8, top-p 0.9-0.95
     SAMPLING=(--temp 0.7 --top-p 0.95 --top-k 20 --min-p 0)
-    # Websuche + voreingestellter Systemprompt für die Chat-Oberfläche (ändern in config/frei-webui.json)
-    UI_CONFIG="config/frei-webui.json"
+    # Web search + preset system prompt for the chat UI (edit in config/free-webui.json)
+    UI_CONFIG="config/free-webui.json"
     ;;
-  unzensiert)
-    # huihui-ai "abliterated": die Verweigerungs-Richtung wurde aus den Gewichten entfernt.
-    # Das Modell lehnt nichts mehr ab, auch keine gefährlichen Anfragen.
-    NAME="Huihui-Qwen3.5 9B abliterated (unzensiert)"
+  uncensored)
+    # huihui-ai "abliterated": the refusal direction was removed from the weights.
+    # The model refuses nothing anymore, not even dangerous requests.
+    NAME="Huihui-Qwen3.5 9B abliterated (uncensored)"
     FILE="models/Huihui-Qwen3.5-9B-abliterated.i1-IQ4_XS.gguf"
     CTX=65536
-    # Ohne Obergrenze überarbeitet es seine Antwort endlos und antwortet oft gar nicht
-    # Dazu die eigene Vorlage des Modells, ergänzt um das heutige Datum
-    EXTRA=(--chat-template-file templates/unzensiert-angepasst.jinja
-           --reasoning-budget 1500 --reasoning-budget-message "Genug nachgedacht, ich schreibe jetzt die Antwort.")
-    # Gleiche Werte wie beim Original-Qwen
+    # The model's own template plus today's date.
+    # Without a limit it keeps revising its answer endlessly and often never answers.
+    EXTRA=(--chat-template-file templates/uncensored-patched.jinja
+           --reasoning-budget 1500 --reasoning-budget-message "Enough thinking, writing the answer now.")
+    # Same values as the original Qwen
     if [[ "$REASONING" == "on" ]]; then
       SAMPLING=(--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 1.5)
     else
@@ -192,52 +195,52 @@ case "$MODELL" in
     ;;
 esac
 
-# Python-Sandbox für den Browser-Chat: ein abgeschotteter Podman-Container (kein Internet, keine Dateien von hier)
-# Nicht bei code (OpenCode/Claude Code bringen eigene Werkzeuge mit) und nicht bei frei (benutzt keine Werkzeuge).
+# Python sandbox for the browser chat: an isolated Podman container (no internet, no files from here)
+# Not for code (OpenCode/Claude Code bring their own tools) and not for free (uses no tools).
 PYTHON_TOOL=()
-if [[ "$MODELL" != "code" && "$MODELL" != "frei" ]]; then
+if [[ "$MODE" != "code" && "$MODE" != "free" ]]; then
   if ! command -v podman >/dev/null; then
-    echo "Hinweis: podman fehlt – Python im Chat ist aus."
+    echo "Note: podman is missing – Python in the chat is off."
   else
     if ! podman image exists localai-python; then
-      echo "Baue Python-Sandbox (einmalig, ~1-2 Minuten) ..."
+      echo "Building the Python sandbox (once, ~1-2 minutes) ..."
       podman build -q -t localai-python container/ >/dev/null
     fi
     if ! podman container exists localai-python; then
-      # --network none: kein Internet · --read-only: System schreibgeschützt · nur /tmp und /home/rechner beschreibbar (im RAM)
+      # --network none: no internet · --read-only: read-only system · only /tmp and /home/sandbox are writable (in RAM)
       podman run -d --name localai-python --network none --memory 2g --cpus 4 --pids-limit 256 \
         --cap-drop all --security-opt no-new-privileges --read-only \
-        --tmpfs /tmp:rw,size=256m,mode=1777 --tmpfs /home/rechner:rw,size=256m,mode=1777 \
+        --tmpfs /tmp:rw,size=256m,mode=1777 --tmpfs /home/sandbox:rw,size=256m,mode=1777 \
         localhost/localai-python sleep infinity >/dev/null
     fi
     podman start localai-python >/dev/null
     PYTHON_TOOL=(--tools exec_shell_command --tools-runtime podman-container:localai-python)
-    echo "Python im Chat: an (Container localai-python, ohne Internet)"
+    echo "Python in the chat: on (container localai-python, no internet)"
   fi
 fi
 
-# Fehlt die Modelldatei, wird sie jetzt heruntergeladen
-modell_laden "$(basename "$FILE")"
+# If the model file is missing, download it now
+download_model "$(basename "$FILE")"
 
-# Läuft schon ein Modell? Dann gibt es eine klare Meldung statt eines Fehlers beim Start
+# Is a model already running? Then give a clear message instead of an error at startup
 if curl -s -o /dev/null --max-time 2 http://127.0.0.1:8080/health; then
-  echo "Port 8080 ist belegt – läuft schon ein Modell? Das erst mit Strg+C in seinem Terminal beenden."
+  echo "Port 8080 is in use – is a model already running? Stop it first with Ctrl+C in its terminal."
   exit 1
 fi
 
-echo "Starte $NAME (Nachdenken: $REASONING, Kontext: $CTX) ..."
-echo "Chat im Browser: http://localhost:8080   (Beenden mit Strg+C)"
+echo "Starting $NAME (thinking: $REASONING, context: $CTX) ..."
+echo "Chat in the browser: http://localhost:8080   (stop with Ctrl+C)"
 
-# -ngl all              alle Schichten auf die Grafikkarte
-# -fa on                Flash Attention (spart Speicher)
-# -c                    Kontext ("Gedächtnis" pro Gespräch) in Tokens
-# -ctk/-ctv q8_0        Kontext-Speicher (KV-Cache) leicht komprimiert, damit er in 8 GB passt
-# -np 1                 nur ein Gespräch gleichzeitig (spart Speicher)
-# --fit off             nichts automatisch verkleinern: lieber eine klare Fehlermeldung, falls es nicht passt
-# --ui-config-file      Voreinstellungen der Chat-Oberfläche (Websuche, beim Modus frei auch der Systemprompt)
-# --ui-mcp-proxy        schaltet Werkzeuge (MCP) in der Chat-Oberfläche frei. Bewusst NICHT --agent:
-#                       das würde dem Modell auch Dateizugriff und Befehle auf diesem Rechner erlauben.
-# --tools/--tools-runtime  nur exec_shell_command, und zwar im Container localai-python statt auf diesem Rechner
+# -ngl all              all layers on the GPU
+# -fa on                Flash Attention (saves memory)
+# -c                    context ("memory" per conversation) in tokens
+# -ctk/-ctv q8_0        context memory (KV cache) slightly compressed so it fits into 8 GB
+# -np 1                 only one conversation at a time (saves memory)
+# --fit off             don't shrink anything automatically: rather a clear error if it doesn't fit
+# --ui-config-file      chat UI defaults (web search, for mode free also the system prompt)
+# --ui-mcp-proxy        enables tools (MCP) in the chat UI. Deliberately NOT --agent:
+#                       that would also give the model file access and commands on this machine.
+# --tools/--tools-runtime  only exec_shell_command, and inside the container localai-python instead of on this machine
 exec llama-server \
   -m "$FILE" "${EXTRA[@]}" \
   --ui-config-file "$UI_CONFIG" --ui-mcp-proxy "${PYTHON_TOOL[@]}" \

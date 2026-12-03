@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Claude Code mit dem lokalen Modell (llama-server auf Port 8080) statt mit Claude.
-# Vorher in einem anderen Terminal starten:  ./start.sh code
+# Claude Code with the local model (llama-server on port 8080) instead of Claude.
+# Start it first in another terminal:  ./start.sh code
 #
-# Nutzt ein eigenes, schlankes Profil (~/.claude-local): keine Plugins, MCP-Server oder Hooks
-# aus deinem normalen Claude Code, damit der Kontext des kleinen Modells nicht vollläuft.
-# Dein normales `claude` (mit Claude-Login) bleibt davon unberührt.
+# Uses its own slim profile (~/.claude-local): no plugins, MCP servers or hooks
+# from your normal Claude Code, so the small model's context doesn't fill up.
+# Your normal `claude` (with your Claude login) stays untouched.
 #
-# Hinweis: Anthropic unterstützt den Betrieb mit Nicht-Claude-Modellen offiziell nicht.
-# Es funktioniert, aber ohne Gewähr. Websuche und Remote Control gehen hier nicht.
+# Note: Anthropic does not officially support running with non-Claude models.
+# It works, but without guarantees. Web search and Remote Control don't work here.
 set -euo pipefail
 
 if ! curl -sf -o /dev/null http://127.0.0.1:8080/health; then
-  echo "Kein lokaler Server auf Port 8080. Erst in einem anderen Terminal starten:"
+  echo "No local server on port 8080. Start it first in another terminal:"
   echo "  $(dirname "$(readlink -f "$0")")/start.sh code"
   exit 1
 fi
@@ -23,7 +23,7 @@ export ANTHROPIC_API_KEY=""
 export ANTHROPIC_MODEL="qwen3.5-9b"
 export ANTHROPIC_DEFAULT_HAIKU_MODEL="qwen3.5-9b"
 export CLAUDE_CODE_SUBAGENT_MODEL="qwen3.5-9b"
-# Muss zum Kontext von ./start.sh code passen (65536), sonst merkt Claude Code nicht, wann es zusammenfassen muss
+# Must match the context of ./start.sh code (65536), otherwise Claude Code doesn't know when to compact
 export CLAUDE_CODE_MAX_CONTEXT_TOKENS=65536
 export CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1
 export CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1

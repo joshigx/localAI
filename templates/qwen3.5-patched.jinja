@@ -57,9 +57,9 @@
             {{- '\n\n' + content }}
         {%- endif %}
     {%- endif %}
-    {#- Angepasst: heutiges Datum, damit das Modell nicht mit alten Jahreszahlen sucht #}
+    {#- Patched: today's date, so the model doesn't search with old years #}
     {{- '\n\n' + 'Current date: ' + strftime_now('%Y-%m-%d') + '. Your training data is older than this date. For questions about current events, versions or news, search the web if a search tool is available, and do not put guessed years into search queries.' }}
-    {#- Angepasst: Hinweis auf die Python-Sandbox, nur wenn das Werkzeug exec_shell_command da ist #}
+    {#- Patched: hint about the Python sandbox, only if the exec_shell_command tool is present #}
     {%- set pyns = namespace(found=false) %}
     {%- for tool in tools %}
         {%- if tool.function is defined and tool.function.name == 'exec_shell_command' %}
@@ -71,7 +71,7 @@
     {%- endif %}
     {{- '<|im_end|>\n' }}
 {%- else %}
-    {#- Angepasst: Systemblock immer mit heutigem Datum #}
+    {#- Patched: always emit a system block with today's date #}
     {{- '<|im_start|>system\n' }}
     {%- if messages[0].role == 'system' %}
         {%- set content = render_content(messages[0].content, false, true)|trim %}
@@ -100,7 +100,7 @@
     {%- set content = render_content(message.content, true)|trim %}
     {%- if message.role == "system" %}
         {%- if not loop.first %}
-            {#- Angepasst: Claude Code schickt Systemnachrichten auch mitten im Gespräch. Statt abzubrechen, an Ort und Stelle einfügen. #}
+            {#- Patched: Claude Code sends system messages in the middle of a conversation. Insert them in place instead of failing. #}
             {{- '<|im_start|>system\n' + content + '<|im_end|>\n' }}
         {%- endif %}
     {%- elif message.role == "user" %}
@@ -135,8 +135,9 @@
                 {%- else %}
                     {{- '\n<tool_call>\n<function=' + tool_call.name + '>\n' }}
                 {%- endif %}
-                {%- if tool_call.arguments is defined %}
-                    {%- for args_name, args_value in tool_call.arguments|items %}
+                {%- if tool_call.arguments is mapping %}
+                    {%- for args_name in tool_call.arguments %}
+                        {%- set args_value = tool_call.arguments[args_name] %}
                         {{- '<parameter=' + args_name + '>\n' }}
                         {%- set args_value = args_value | tojson | safe if args_value is mapping or (args_value is sequence and args_value is not string) else args_value | string %}
                         {{- args_value }}
@@ -165,9 +166,9 @@
 {%- endfor %}
 {%- if add_generation_prompt %}
     {{- '<|im_start|>assistant\n' }}
-    {%- if enable_thinking is defined and enable_thinking is false %}
-        {{- '<think>\n\n</think>\n\n' }}
-    {%- else %}
+    {%- if enable_thinking is defined and enable_thinking is true %}
         {{- '<think>\n' }}
+    {%- else %}
+        {{- '<think>\n\n</think>\n\n' }}
     {%- endif %}
 {%- endif %}

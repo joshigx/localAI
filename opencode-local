@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# OpenCode mit dem lokalen Modell (llama-server auf Port 8080).
-# Vorher in einem anderen Terminal starten:  ./start.sh code
+# OpenCode with the local model (llama-server on port 8080).
+# Start it first in another terminal:  ./start.sh code
 #
-# Lädt zusätzlich opencode-local.json: lokales Modell als Standard, LSP, Formatierer und Context7 an,
-# der MCP-Server "rea" aus,
-# weil dessen Werkzeuge allein rund 70.000 Tokens brauchen und nicht in den lokalen Kontext passen.
-# Dein normales `opencode` bleibt unverändert.
+# Additionally loads opencode-local.json: local model as default, LSP, formatters and Context7 on,
+# and the MCP server "rea" off, because its tools alone take about 70,000 tokens
+# and don't fit into the local context.
+# Your normal `opencode` stays unchanged.
 set -euo pipefail
-HIER="$(dirname "$(readlink -f "$0")")"
+HERE="$(dirname "$(readlink -f "$0")")"
 
 if ! curl -sf -o /dev/null http://127.0.0.1:8080/health; then
-  echo "Kein lokaler Server auf Port 8080. Erst in einem anderen Terminal starten:"
-  echo "  $HIER/start.sh code"
+  echo "No local server on port 8080. Start it first in another terminal:"
+  echo "  $HERE/start.sh code"
   exit 1
 fi
 
-export OPENCODE_CONFIG="$HIER/opencode-local.json"
-# Eingebaute Websuche über Exa (externer Dienst, kein API-Schlüssel nötig, ~500 Tokens Kontext)
+export OPENCODE_CONFIG="$HERE/opencode-local.json"
+# Built-in web search via Exa (external service, no API key needed, ~500 tokens of context)
 export OPENCODE_ENABLE_EXA=1
 OPENCODE_BIN="$(command -v opencode || echo "$HOME/.opencode/bin/opencode")"
 exec "$OPENCODE_BIN" "$@"

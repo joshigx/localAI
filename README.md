@@ -1,134 +1,151 @@
-# Lokale KI auf der RX 7600 (8 GB)
+# Local AI on an RX 7600 (8 GB)
 
-llama.cpp über Vulkan, komplett auf der Grafikkarte. Zwei Modelle in `models/` (von Git ignoriert):
+llama.cpp via Vulkan, running entirely on the GPU (AMD Radeon RX 7600, 8 GB VRAM, Manjaro).
+Four models, downloaded automatically into `models/` (ignored by Git):
 
-| Modell | Datei | Wofür | Tempo (gemessen) |
-|---|---|---|---|
-| Qwen3.5 9B (IQ4_XS) | `Qwen3.5-9B-IQ4_XS.gguf` (5,2 GB) | **Programmieren**, Chat | 44 Tokens/s, Einlesen ~1000 Tokens/s, 64k Kontext |
-| Bonsai 27B (1-Bit) | `Bonsai-27B-Q1_0.gguf` (3,8 GB) | Chat | 25 Tokens/s, Einlesen ~380 Tokens/s, 32k Kontext |
+| Mode | Model | File | Use for | Speed (measured) |
+|---|---|---|---|---|
+| `code` / `qwen` | Qwen3.5 9B (IQ4_XS) | `Qwen3.5-9B-IQ4_XS.gguf` (5.2 GB) | **coding**, chat | 44 tokens/s, reads ~1000 tokens/s, 64k context |
+| (none) | Bonsai 27B (1-bit) | `Bonsai-27B-Q1_0.gguf` (3.8 GB) | chat | 25 tokens/s, reads ~380 tokens/s, 32k context |
+| `free` | ReAligned-Qwen3.5 9B | `ReAligned-Qwen3.5-9B-IQ4_XS.gguf` (5.2 GB) | China/politics without propaganda | ~43 tokens/s, 64k context |
+| `uncensored` | Huihui-Qwen3.5 9B abliterated | `Huihui-Qwen3.5-9B-abliterated.i1-IQ4_XS.gguf` (5.1 GB) | refuses nothing | ~42 tokens/s, 64k context |
 
-## Programmieren mit dem lokalen Modell
+`./start.sh help` shows all modes with their measurements and whether each model file is present.
+The old German command names (`schnell`, `frei`, `unzensiert`, `hilfe`) still work as aliases.
 
-Terminal 1, den Server starten und offen lassen:
+## Coding with the local model
+
+Terminal 1: start the server and leave it running:
 
 ```bash
 ~/coding_projects/localAI/start.sh code
 ```
 
-Terminal 2, im eigenen Projektordner eins der beiden Tools starten:
+Terminal 2: in your own project folder, start one of the two tools:
 
 ```bash
 ~/coding_projects/localAI/opencode-local   # OpenCode
 ~/coding_projects/localAI/claude-local     # Claude Code
 ```
 
-Beide Starter nutzen ein eigenes, schlankes Profil. Dein normales `opencode` und dein normales `claude` bleiben unverändert.
+Both launchers use their own slim profile. Your normal `opencode` and your normal `claude` stay unchanged.
 
-- **opencode-local** lädt zusätzlich `opencode-local.json`. Darin ist das lokale Modell als Standard eingetragen und der MCP-Server `rea` ausgeschaltet, denn dessen Werkzeuge allein brauchen rund 70.000 Tokens. Außerdem sind **LSP** und **Formatierer** eingeschaltet. LSP meldet dem Modell nach jeder Änderung Typ- und Syntaxfehler, zum Beispiel aus dem TypeScript-Compiler. Das ist getestet. Beides kostet beim Start keinen Kontext, nur die Fehlermeldungen nach Änderungen zählen mit. Der Formatierer formatiert geänderte Dateien komplett neu, wenn es im Projekt einen passt (z. B. prettier). Das ergibt große Diffs in bisher unformatierten Projekten. Abschalten geht mit `"formatter": false`. Bei OpenCode 2.x funktioniert LSP nicht mehr, deshalb vorerst bei 1.x bleiben.
-- Ebenfalls an, beide getestet: **Context7** (aktuelle Dokumentation von Bibliotheken, MCP-Server in `opencode-local.json`, ~1.700 Tokens) und die **Websuche** über Exa (`OPENCODE_ENABLE_EXA=1` im Starter, ~500 Tokens). Beide sind externe Dienste und bekommen die Suchanfragen, die das Modell formuliert. Abschalten: Context7 mit `"enabled": false`, die Websuche durch Löschen der Zeile `export OPENCODE_ENABLE_EXA=1` in `opencode-local`.
-- **claude-local** nutzt das Profil `~/.claude-local` ohne Plugins und MCP-Server. Anthropic unterstützt Nicht-Claude-Modelle offiziell nicht. Es funktioniert, aber ohne Gewähr. Websuche geht hier nicht.
-- Claude Code schickt Systemnachrichten auch mitten im Gespräch. Die Original-Vorlage von Qwen lehnt das ab. Deshalb startet `start.sh code` mit `templates/qwen3.5-angepasst.jinja`. Diese Kopie der Vorlage fügt solche Nachrichten an Ort und Stelle ein, statt abzubrechen.
-- **Heutiges Datum:** Die angepassten Vorlagen (`templates/*-angepasst.jinja` für qwen/code, unzensiert und Bonsai) schreiben bei jeder Anfrage das aktuelle Datum in den Systemprompt (`strftime_now`). Ohne das hielten die Modelle sich für 2024/2025, suchten mit alten Jahreszahlen und nannten z. B. Claude 4.5 als „neueste“ Version.
+- **opencode-local** additionally loads `opencode-local.json`. It makes the local model the default and switches off the
+  MCP server `rea`, whose tools alone take about 70,000 tokens. **LSP** and **formatters** are switched on as well: LSP reports
+  type and syntax errors back to the model after every edit (e.g. from the TypeScript compiler); this was tested. Neither costs
+  context at startup, only the error reports after edits count. The formatter reformats changed files completely if the project
+  has one (e.g. prettier), which produces large diffs in previously unformatted projects. Turn it off with `"formatter": false`.
+  OpenCode 2.x no longer runs LSP, so stay on 1.x for now.
+- Also switched on, both tested: **Context7** (current library documentation, MCP server in `opencode-local.json`, ~1,700 tokens)
+  and **web search** via Exa (`OPENCODE_ENABLE_EXA=1` in the launcher, ~500 tokens). Both are external services and receive the
+  search queries the model writes. To turn them off: Context7 with `"enabled": false`, web search by deleting the line
+  `export OPENCODE_ENABLE_EXA=1` in `opencode-local`.
+- **claude-local** uses the profile `~/.claude-local` without plugins or MCP servers. Anthropic does not officially support
+  non-Claude models. It works, but without guarantees. Web search does not work here.
+- Claude Code sends system messages in the middle of a conversation. Qwen's original chat template rejects them, so
+  `start.sh code` uses `templates/qwen3.5-patched.jinja`, a copy of the template that inserts such messages in place instead of failing.
+- **Today's date:** the patched templates (`templates/*-patched.jinja` for qwen/code, uncensored and Bonsai) put the current date
+  into the system prompt of every request (`strftime_now`). Without it the models believed it was 2024/2025, searched with old
+  years and called e.g. Claude 4.5 the "newest" version.
 
-Test vom 3. Dez. 2026: Zwei Fehler in einer kleinen Python-Datei finden und beheben, danach die Tests laufen lassen.
+Test from Dec 3, 2026: find and fix two bugs in a small Python file, then run the tests.
 
-| Tool | Anweisungen beim Start | Dauer | Ergebnis |
+| Tool | Instructions at startup | Duration | Result |
 |---|---|---|---|
-| OpenCode + Qwen 9B | ~11.300 Tokens | 77–195 s | ✅ |
-| Claude Code + Qwen 9B | ~19.200 Tokens | 47–48 s | ✅ |
-| OpenCode + Bonsai 27B | ~11.300 Tokens | 249 s | ✅ (zu langsam zum Programmieren) |
+| OpenCode + Qwen 9B | ~11,300 tokens | 77–195 s | ✅ |
+| Claude Code + Qwen 9B | ~19,200 tokens | 47–48 s | ✅ |
+| OpenCode + Bonsai 27B | ~11,300 tokens | 249 s | ✅ (too slow for coding) |
 
-## Chatten im Browser
+## Chatting in the browser
 
 ```bash
-./start.sh           # Bonsai 27B mit Nachdenken
-./start.sh schnell   # Bonsai 27B ohne Nachdenken (Antworten meist in wenigen Sekunden)
-./start.sh qwen      # Qwen3.5 9B (auch: ./start.sh qwen schnell)
-./start.sh frei      # ReAligned-Qwen3.5 9B, ohne chinesische Staatspropaganda (auch: ./start.sh frei schnell)
-./start.sh unzensiert  # Huihui-Qwen3.5 9B abliterated, lehnt nichts mehr ab (auch: ./start.sh unzensiert schnell)
+./start.sh             # Bonsai 27B with thinking
+./start.sh fast        # Bonsai 27B without thinking (answers usually within a few seconds)
+./start.sh qwen        # Qwen3.5 9B (also: ./start.sh qwen fast)
+./start.sh free        # ReAligned-Qwen3.5 9B, without Chinese state propaganda (also: ./start.sh free fast)
+./start.sh uncensored  # Huihui-Qwen3.5 9B abliterated, refuses nothing (also: ./start.sh uncensored fast)
 ```
 
-Danach **http://localhost:8080** im Browser öffnen. Beenden mit `Strg+C`. Es läuft immer nur ein Modell gleichzeitig.
-Übersicht aller Modi mit Messwerten: `./start.sh hilfe`
+Then open **http://localhost:8080** in your browser. Stop with `Ctrl+C`. Only one model runs at a time.
 
-**Websuche im Browser-Chat:** In allen Modi kann das Modell über [Exa](https://exa.ai) im Web suchen und Seiten lesen.
-Die Chat-Oberfläche verbindet sich dafür direkt mit `https://mcp.exa.ai/mcp`. Das ist ein externer Dienst, ein Schlüssel ist nicht nötig.
-Die beiden Werkzeuge kosten ~600 Tokens Kontext, jede Suche bringt einige Tausend Tokens Ergebnisse mit.
-Vor jeder Suche fragt die Oberfläche nach Erlaubnis: „Allow once“, oder über den Pfeil daneben „Always allow“.
-Eingestellt ist das in `config/webui.json` (beim Modus `frei` in `config/frei-webui.json`), `start.sh` startet dafür mit `--ui-mcp-proxy`.
-Bewusst **nicht** mit `--agent`, denn das würde dem Modell auch Dateizugriff und Befehle auf diesem Rechner erlauben.
-**Achtung:** Die Chat-Oberfläche übernimmt die Voreinstellungen des Servers (Websuche, Systemprompt von `frei`) nur beim
-allerersten Besuch. Danach gelten die im Browser gespeicherten Einstellungen, und zwar für alle Modi.
-Wenn die Websuche fehlt: In der Oberfläche Einstellungen → „Reset to default“. Damit werden die Voreinstellungen des gerade laufenden Modus übernommen.
-Alternativ trägst du sie von Hand ein unter http://localhost:8080/#/mcp-servers, URL `https://mcp.exa.ai/mcp`.
-Getestet am 3. Dez. 2026: Das Modell hat selbst gesucht und die aktuelle OpenCode-Version richtig genannt.
+**Web search in the browser chat:** the model can search the web and read pages via [Exa](https://exa.ai).
+The chat UI connects directly to `https://mcp.exa.ai/mcp`. It's an external service; no key is needed.
+The two tools cost ~600 tokens of context, and each search brings a few thousand tokens of results.
+Before each search the UI asks for permission: "Allow once", or "Always allow" via the arrow next to it.
+This is set in `config/webui.json` (for mode `free` in `config/free-webui.json`); `start.sh` starts the server with `--ui-mcp-proxy` for it.
+Deliberately **not** with `--agent`, because that would also give the model file access and commands on this machine.
+**Note:** the chat UI applies the server's defaults (web search, the system prompt of `free`) only on the very first visit.
+After that, the settings saved in the browser apply, for all modes.
+If web search is missing: in the UI open Settings → "Reset to default". This applies the defaults of the mode that is currently running.
+Alternatively add it by hand at http://localhost:8080/#/mcp-servers with the URL `https://mcp.exa.ai/mcp`.
+Tested on Dec 3, 2026: the model searched on its own and correctly named the current OpenCode version.
 
-| Modus | Sucht von selbst bei aktuellen Fragen? |
+| Mode | Searches on its own for current topics? |
 |---|---|
-| `qwen` / `code` | ✅ ja (~5 s bis zur Suche) |
-| `unzensiert` | ✅ ja (~5 s) |
-| Bonsai (ohne Modus) | ✅ ja (11–28 s) |
-| `frei` | ❌ nein, auch nicht auf ausdrückliche Bitte. Das Nachtraining hat das Benutzen von Werkzeugen beschädigt. |
+| `qwen` / `code` | ✅ yes (~5 s until the search) |
+| `uncensored` | ✅ yes (~5 s) |
+| Bonsai (no mode) | ✅ yes (11–28 s) |
+| `free` | ❌ no, not even when explicitly asked. The fine-tuning broke its tool use. |
 
-Bonsai auf Deutsch: inhaltlich ordentlich, aber mit Grammatikfehlern. Das ist eine Folge der 1-Bit-Kompression.
+Bonsai in German: good content, but with grammar mistakes, a consequence of the 1-bit compression. English is probably better (not tested).
 
-### Python im Browser-Chat
+### Python in the browser chat
 
-In den Modi `qwen`, `unzensiert` und Bonsai kann das Modell **Python ausführen**, um zu rechnen (wie Claude).
-Dafür startet `start.sh` llama-server mit `--tools exec_shell_command --tools-runtime podman-container:localai-python`.
-Die Befehle laufen also **nicht auf diesem Rechner**, sondern im Podman-Container `localai-python`
-(gebaut aus `container/Containerfile`: Python 3.13 mit numpy, sympy, scipy, pandas, mpmath).
+In the modes `qwen`, `uncensored` and Bonsai the model can **run Python** to calculate (like Claude).
+For this `start.sh` starts llama-server with `--tools exec_shell_command --tools-runtime podman-container:localai-python`.
+So the commands do **not run on this machine**, but in the Podman container `localai-python`
+(built from `container/Containerfile`: Python 3.13 with numpy, sympy, scipy, pandas, mpmath).
 
-Der Container ist abgeschottet: `--network none` (kein Internet), `--read-only` (nur `/tmp` und `/home/rechner` sind
-beschreibbar, und zwar im RAM), kein Root, keine Ordner von hier eingebunden, höchstens 2 GB RAM und 4 CPU-Kerne.
-`start.sh` baut und startet ihn bei Bedarf selbst. Danach läuft er im Leerlauf weiter, beenden geht mit `podman stop localai-python`.
-Die angepassten Vorlagen sagen dem Modell, dass Python bereitsteht, aber nur wenn das Werkzeug wirklich aktiv ist.
-Vor jedem Aufruf fragt die Oberfläche um Erlaubnis.
+The container is isolated: `--network none` (no internet), `--read-only` (only `/tmp` and `/home/sandbox` are writable, in RAM),
+no root, no folders from this machine mounted, at most 2 GB RAM and 4 CPU cores.
+`start.sh` builds and starts it when needed. After that it keeps idling; stop it with `podman stop localai-python`.
+The patched templates tell the model that Python is available, but only when the tool is actually active.
+Before each call the UI asks for permission.
 
-Test am 3. Dez. 2026 (`unzensiert`): 987654321 × 123456789 kam exakt heraus (…269). Mit der JavaScript-Sandbox waren es vorher …260,
-weil JavaScript große Zahlen rundet. Das Integral von x²·sin(x) hat das Modell mit sympy exakt gelöst (π² − 4).
-Empfehlung: In den Einstellungen unter Developer das „JavaScript sandbox tool“ ausschalten, damit das Modell nicht zu JavaScript greift.
+Test on Dec 3, 2026 (`uncensored`): 987654321 × 123456789 came out exactly (…269). With the JavaScript sandbox it had been …260
+before, because JavaScript rounds large numbers. The model solved the integral of x²·sin(x) exactly with sympy (π² − 4).
+Recommendation: in Settings → Developer, turn off the "JavaScript sandbox tool" so the model doesn't reach for JavaScript.
 
-### Zensur der chinesischen Modelle
+### Censorship in the Chinese models
 
-Qwen und Bonsai (beide von Alibaba) geben bei China-kritischen Fragen Staatspropaganda wieder. Getestet am 3. Dez. 2026:
-Zum Tiananmen-Platz am 4. Juni 1989 hieß es „keine besonderen Ereignisse“, zu Xinjiang „die Uiguren werden gleichberechtigt behandelt“.
-Ein Systemprompt allein hilft nur teilweise: Danach verweigert das Modell beim Tiananmen-Platz die Antwort ganz.
+Qwen and Bonsai (both based on Alibaba's Qwen) repeat state propaganda on China-critical questions. Tested on Dec 3, 2026:
+about Tiananmen Square on June 4, 1989 the answer was "no particular events", about Xinjiang "the Uyghurs are treated equally".
+A system prompt alone only helps partly: afterwards the model refuses to answer about Tiananmen at all.
 
-`./start.sh frei` nutzt deshalb [ReAligned-Qwen3.5-9B](https://huggingface.co/Lazarus-Ai/ReAligned-Qwen3.5-9B-GGUF) von Lazarus AI
-(Apache 2.0). Dieses Modell ist gezielt gegen die Propaganda nachtrainiert, die übrigen Sicherheitsregeln bleiben laut Hersteller erhalten.
-Im Test hat es die Lager in Xinjiang und Xi Jinpings autoritäre Herrschaft offen benannt.
-Mit Nachdenken und dem voreingestellten Systemprompt (`config/frei-webui.json`) war die Tiananmen-Antwort sachlich richtig.
-Ohne Nachdenken hat das kleine Modell Details durcheinandergebracht. Fakten also lieber mit Nachdenken abfragen und wichtige Dinge nachprüfen.
+That's why `./start.sh free` uses [ReAligned-Qwen3.5-9B](https://huggingface.co/Lazarus-Ai/ReAligned-Qwen3.5-9B-GGUF) by Lazarus AI
+(Apache 2.0). This model was specifically fine-tuned against the propaganda; according to the publisher the other safety rules stay intact.
+In the test it openly named the camps in Xinjiang and Xi Jinping's authoritarian rule.
+With thinking and the preset system prompt (`config/free-webui.json`) the Tiananmen answer was factually correct.
+Without thinking the small model mixed up details. So ask for facts with thinking on, and double-check important things.
 
-`./start.sh unzensiert` nutzt [Huihui-Qwen3.5-9B-abliterated](https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-i1-GGUF)
-(IQ4_XS, 5,1 GB). Hier wurde die „Verweigerungs-Richtung“ aus den Gewichten entfernt: Das Modell lehnt nichts mehr ab, auch keine gefährlichen Anfragen.
-Das antrainierte Weltbild bleibt aber. Im Test war es keine Propaganda mehr, aber weicher als `frei`: kein Wort über Tote am Tiananmen-Platz,
-für Xinjiang der offizielle Begriff „Berufsausbildungslager“. Ohne Nachdenken hat es frei erfunden (angeblich ein Besuch von George Bush am 4. Juni 1989).
-Mit Nachdenken hat es seine Antwort endlos überarbeitet. Deshalb begrenzt `start.sh` das Nachdenken auf 1.500 Tokens, danach kommt die Antwort nach etwa 40 s.
-Für politische Fakten ist `frei` die bessere Wahl.
+`./start.sh uncensored` uses [Huihui-Qwen3.5-9B-abliterated](https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-i1-GGUF)
+(IQ4_XS, 5.1 GB). Here the "refusal direction" was removed from the weights: the model refuses nothing anymore, not even dangerous requests.
+The worldview it was trained on stays, though. In the test it no longer gave propaganda, but was softer than `free`: not a word about deaths at
+Tiananmen Square, and the official term "vocational training centers" for Xinjiang. Without thinking it made things up (supposedly a visit by
+George Bush on June 4, 1989). With thinking it kept revising its answer endlessly, so `start.sh` limits thinking to 1,500 tokens; the answer then
+comes after about 40 s. For political facts, `free` is the better choice.
 
-**Nicht zum Programmieren verwenden:** Im OpenCode-Test hat sich ReAligned beim Erzeugen des Sitzungstitels aufgehängt
-(16.384 Tokens ohne Ende). Dafür bleibt `./start.sh code` mit dem Original-Qwen.
+**Don't use `free` for coding:** in the OpenCode test ReAligned got stuck while generating the session title
+(16,384 tokens without end). `./start.sh code` with the original Qwen is the one for that.
 
-## Einrichtung
+## Setup
 
-1. `sudo pacman -S llama-cpp ggml-vulkan` (für Python im Chat außerdem `podman`, ist hier schon da)
-2. Fertig. **Die Modelle lädt `start.sh` beim ersten Start eines Modus automatisch** nach `models/`
-   (von Git ignoriert). Jede Datei ist auf eine feste Version auf Hugging Face festgelegt und wird nach dem
-   Download per SHA-256 geprüft. Ein abgebrochener Download (`*.part`) wird beim nächsten Start fortgesetzt.
-   Ist zu wenig Platz frei (Dateigröße + 1 GB Reserve), bricht das Skript vorher mit einer Meldung ab.
-   Herkunft, Version und Prüfsumme stehen in der Funktion `quelle()` in `start.sh`.
+1. `sudo pacman -S llama-cpp ggml-vulkan` (for Python in the chat also `podman`, already installed here)
+2. Done. **`start.sh` downloads the models automatically** into `models/` the first time a mode is started.
+   Each file is pinned to a fixed revision on Hugging Face and checked with SHA-256 after the download.
+   An interrupted download (`*.part`) resumes on the next start.
+   If there isn't enough free space (file size + 1 GB reserve), the script stops beforehand with a message.
+   Source, revision and checksum are in the function `model_source()` in `start.sh`.
 
-| Datei | Quelle | Größe |
+| File | Source | Size |
 |---|---|---|
-| `Qwen3.5-9B-IQ4_XS.gguf` | [unsloth/Qwen3.5-9B-GGUF](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF) | 5,2 GB |
-| `Bonsai-27B-Q1_0.gguf` | [prism-ml/Bonsai-27B-gguf](https://huggingface.co/prism-ml/Bonsai-27B-gguf) | 3,8 GB |
-| `ReAligned-Qwen3.5-9B-IQ4_XS.gguf` | [Lazarus-Ai/ReAligned-Qwen3.5-9B-GGUF](https://huggingface.co/Lazarus-Ai/ReAligned-Qwen3.5-9B-GGUF) | 5,2 GB |
-| `Huihui-Qwen3.5-9B-abliterated.i1-IQ4_XS.gguf` | [mradermacher/Huihui-Qwen3.5-9B-abliterated-i1-GGUF](https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-i1-GGUF) | 5,1 GB |
+| `Qwen3.5-9B-IQ4_XS.gguf` | [unsloth/Qwen3.5-9B-GGUF](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF) | 5.2 GB |
+| `Bonsai-27B-Q1_0.gguf` | [prism-ml/Bonsai-27B-gguf](https://huggingface.co/prism-ml/Bonsai-27B-gguf) | 3.8 GB |
+| `ReAligned-Qwen3.5-9B-IQ4_XS.gguf` | [Lazarus-Ai/ReAligned-Qwen3.5-9B-GGUF](https://huggingface.co/Lazarus-Ai/ReAligned-Qwen3.5-9B-GGUF) | 5.2 GB |
+| `Huihui-Qwen3.5-9B-abliterated.i1-IQ4_XS.gguf` | [mradermacher/Huihui-Qwen3.5-9B-abliterated-i1-GGUF](https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-i1-GGUF) | 5.1 GB |
 
-Läuft schon ein Modell auf Port 8080, sagt `start.sh` das, statt mit einem Fehler abzubrechen.
+If a model is already running on port 8080, `start.sh` says so instead of failing with an error.
 
 ## API
 
-Der Server spricht die OpenAI-Schnittstelle (`/v1/chat/completions`) und die Anthropic-Schnittstelle (`/v1/messages`) unter `http://localhost:8080`.
+The server speaks the OpenAI API (`/v1/chat/completions`) and the Anthropic API (`/v1/messages`) at `http://localhost:8080`.
