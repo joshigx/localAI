@@ -111,14 +111,23 @@ Für politische Fakten ist `frei` die bessere Wahl.
 **Nicht zum Programmieren verwenden:** Im OpenCode-Test hat sich ReAligned beim Erzeugen des Sitzungstitels aufgehängt
 (16.384 Tokens ohne Ende). Dafür bleibt `./start.sh code` mit dem Original-Qwen.
 
-## Einrichtung (bereits erledigt)
+## Einrichtung
 
-1. `sudo pacman -S llama-cpp ggml-vulkan`
-2. Modelle laden:
-   - `curl -L -o models/Bonsai-27B-Q1_0.gguf https://huggingface.co/prism-ml/Bonsai-27B-gguf/resolve/main/Bonsai-27B-Q1_0.gguf`
-   - `curl -L -o models/Qwen3.5-9B-IQ4_XS.gguf https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-IQ4_XS.gguf`
-   - `curl -L -o models/Huihui-Qwen3.5-9B-abliterated.i1-IQ4_XS.gguf https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-i1-GGUF/resolve/main/Huihui-Qwen3.5-9B-abliterated.i1-IQ4_XS.gguf`
-   - `curl -L -o models/ReAligned-Qwen3.5-9B-IQ4_XS.gguf https://huggingface.co/Lazarus-Ai/ReAligned-Qwen3.5-9B-GGUF/resolve/main/ReAligned-Qwen3.5-9B-IQ4_XS.gguf`
+1. `sudo pacman -S llama-cpp ggml-vulkan` (für Python im Chat außerdem `podman`, ist hier schon da)
+2. Fertig. **Die Modelle lädt `start.sh` beim ersten Start eines Modus automatisch** nach `models/`
+   (von Git ignoriert). Jede Datei ist auf eine feste Version auf Hugging Face festgelegt und wird nach dem
+   Download per SHA-256 geprüft. Ein abgebrochener Download (`*.part`) wird beim nächsten Start fortgesetzt.
+   Ist zu wenig Platz frei (Dateigröße + 1 GB Reserve), bricht das Skript vorher mit einer Meldung ab.
+   Herkunft, Version und Prüfsumme stehen in der Funktion `quelle()` in `start.sh`.
+
+| Datei | Quelle | Größe |
+|---|---|---|
+| `Qwen3.5-9B-IQ4_XS.gguf` | [unsloth/Qwen3.5-9B-GGUF](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF) | 5,2 GB |
+| `Bonsai-27B-Q1_0.gguf` | [prism-ml/Bonsai-27B-gguf](https://huggingface.co/prism-ml/Bonsai-27B-gguf) | 3,8 GB |
+| `ReAligned-Qwen3.5-9B-IQ4_XS.gguf` | [Lazarus-Ai/ReAligned-Qwen3.5-9B-GGUF](https://huggingface.co/Lazarus-Ai/ReAligned-Qwen3.5-9B-GGUF) | 5,2 GB |
+| `Huihui-Qwen3.5-9B-abliterated.i1-IQ4_XS.gguf` | [mradermacher/Huihui-Qwen3.5-9B-abliterated-i1-GGUF](https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-i1-GGUF) | 5,1 GB |
+
+Läuft schon ein Modell auf Port 8080, sagt `start.sh` das, statt mit einem Fehler abzubrechen.
 
 ## API
 

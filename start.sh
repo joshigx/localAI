@@ -15,8 +15,54 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# Markiert, ob eine Modelldatei vorhanden ist
-datei() { [[ -f "models/$1" ]] && echo "✓ $1" || echo "✗ $1 FEHLT"; }
+# Herkunft jeder Modelldatei: Hugging-Face-Repo, festgelegte Version (Commit), SHA-256 und Größe in Bytes.
+# Die Version ist festgelegt, damit immer genau die getestete Datei geladen wird.
+quelle() {
+  case "$1" in
+    Bonsai-27B-Q1_0.gguf)
+      REPO="prism-ml/Bonsai-27B-gguf"; REV="f10afb355f104535e3e3e98cf7ab7795c72bd292"
+      SHA="17ef842e47450caeb8eaa3ebfbbab5d2f2278b62b79be107985fb69a2f819aa0"; GROESSE=3803452480 ;;
+    Qwen3.5-9B-IQ4_XS.gguf)
+      REPO="unsloth/Qwen3.5-9B-GGUF"; REV="3885219b6810b007914f3a7950a8d1b469d598a5"
+      SHA="7e918aeca06c52bcb528ea6b04b4ec957e75ee8c0a73138854c0dfcf371ea429"; GROESSE=5168653536 ;;
+    ReAligned-Qwen3.5-9B-IQ4_XS.gguf)
+      REPO="Lazarus-Ai/ReAligned-Qwen3.5-9B-GGUF"; REV="b6324fc67e9a475c43a0956fe50b140768fe187a"
+      SHA="ee383d2046db5e62f6b0154b0a854015a37b685252b783b0d3202c8a80fb3a3b"; GROESSE=5227897248 ;;
+    Huihui-Qwen3.5-9B-abliterated.i1-IQ4_XS.gguf)
+      REPO="mradermacher/Huihui-Qwen3.5-9B-abliterated-i1-GGUF"; REV="4cc15cd6f643e668e18902550f80e2274a212473"
+      SHA="1955394cd1aba4b1b6b2107cd3a1caf7f5afdbe04e63bcca4d82d8e6ac49ef5c"; GROESSE=5070612128 ;;
+    *) echo "Unbekannte Modelldatei: $1"; exit 1 ;;
+  esac
+}
+
+# Lädt eine fehlende Modelldatei herunter (setzt abgebrochene Downloads fort) und prüft die Prüfsumme.
+modell_laden() {
+  local datei="$1" ziel="models/$1" teil="models/$1.part"
+  [[ -f "$ziel" ]] && return 0
+  quelle "$datei"
+  mkdir -p models
+  local schon=0 frei
+  [[ -f "$teil" ]] && schon=$(stat -c %s "$teil")
+  frei=$(df --output=avail -B1 models | tail -1)
+  if (( frei < GROESSE - schon + 1000000000 )); then
+    echo "Zu wenig Speicherplatz für $datei: nötig $(( (GROESSE - schon) / 1000000000 )) GB + 1 GB Reserve, frei $(( frei / 1000000000 )) GB."
+    exit 1
+  fi
+  echo "Modell $datei fehlt – lade es herunter ($(( GROESSE / 1000000 )) MB von huggingface.co/$REPO) ..."
+  (( schon > 0 )) && echo "Setze abgebrochenen Download fort ($(( schon / 1000000 )) MB schon da)."
+  curl -L --fail --retry 3 -C - --progress-bar -o "$teil" "https://huggingface.co/$REPO/resolve/$REV/$datei"
+  echo "Prüfe die Prüfsumme (SHA-256) ..."
+  if [[ "$(sha256sum "$teil" | cut -d' ' -f1)" != "$SHA" ]]; then
+    echo "FEHLER: Prüfsumme stimmt nicht – die Datei ist beschädigt und wird gelöscht. Bitte erneut starten."
+    rm -f "$teil"
+    exit 1
+  fi
+  mv "$teil" "$ziel"
+  echo "Fertig: $ziel"
+}
+
+# Markiert in der Hilfe, ob eine Modelldatei vorhanden ist
+datei() { [[ -f "models/$1" ]] && echo "✓ $1" || echo "✗ $1 fehlt – wird beim ersten Start automatisch geladen"; }
 
 hilfe() {
   cat <<EOF
@@ -168,6 +214,15 @@ if [[ "$MODELL" != "code" && "$MODELL" != "frei" ]]; then
     PYTHON_TOOL=(--tools exec_shell_command --tools-runtime podman-container:localai-python)
     echo "Python im Chat: an (Container localai-python, ohne Internet)"
   fi
+fi
+
+# Fehlt die Modelldatei, wird sie jetzt heruntergeladen
+modell_laden "$(basename "$FILE")"
+
+# Läuft schon ein Modell? Dann gibt es eine klare Meldung statt eines Fehlers beim Start
+if curl -s -o /dev/null --max-time 2 http://127.0.0.1:8080/health; then
+  echo "Port 8080 ist belegt – läuft schon ein Modell? Das erst mit Strg+C in seinem Terminal beenden."
+  exit 1
 fi
 
 echo "Starte $NAME (Nachdenken: $REASONING, Kontext: $CTX) ..."
