@@ -13,20 +13,34 @@ Four models, downloaded automatically into `models/` (ignored by Git):
 `./start.sh help` shows all modes with their measurements and whether each model file is present.
 The old German command names (`schnell`, `frei`, `unzensiert`, `hilfe`) still work as aliases.
 
+## Quick start
+
+```bash
+git clone <this-repo-url> localAI
+cd localAI
+./start.sh          # downloads the model on first start, then open http://localhost:8080
+```
+
+See [Setup](#setup) for the requirements.
+
 ## Coding with the local model
 
-Terminal 1: start the server and leave it running:
+Terminal 1: in the repository folder, start the server and leave it running:
 
 ```bash
-~/coding_projects/localAI/start.sh code
+./start.sh code
 ```
 
-Terminal 2: in your own project folder, start one of the two tools:
+Terminal 2: in your own project folder, start one of the two tools (replace `/path/to/localAI` with the folder you cloned into):
 
 ```bash
-~/coding_projects/localAI/opencode-local   # OpenCode
-~/coding_projects/localAI/claude-local     # Claude Code
+/path/to/localAI/opencode-local   # OpenCode
+/path/to/localAI/claude-local     # Claude Code
 ```
+
+Tip: to call them from anywhere, link them into a folder on your `PATH`, e.g.
+`ln -s "$PWD/opencode-local" "$PWD/claude-local" ~/.local/bin/` (run inside the repository folder).
+`./start.sh help` also prints the full paths for your machine.
 
 Both launchers use their own slim profile. Your normal `opencode` and your normal `claude` stay unchanged.
 
