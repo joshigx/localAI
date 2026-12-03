@@ -1,1 +1,4 @@
 models/
+
+# Personal notes and other local-only files
+*.local.*
