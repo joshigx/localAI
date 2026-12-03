@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# OpenCode mit dem lokalen Modell (llama-server auf Port 8080).
+# Vorher in einem anderen Terminal starten:  ./start.sh code
+#
+# Lädt zusätzlich opencode-local.json: lokales Modell als Standard, LSP, Formatierer und Context7 an,
+# der MCP-Server "rea" aus,
+# weil dessen Werkzeuge allein rund 70.000 Tokens brauchen und nicht in den lokalen Kontext passen.
+# Dein normales `opencode` bleibt unverändert.
+set -euo pipefail
+HIER="$(dirname "$(readlink -f "$0")")"
+
+if ! curl -sf -o /dev/null http://127.0.0.1:8080/health; then
+  echo "Kein lokaler Server auf Port 8080. Erst in einem anderen Terminal starten:"
+  echo "  $HIER/start.sh code"
+  exit 1
+fi
+
+export OPENCODE_CONFIG="$HIER/opencode-local.json"
+# Eingebaute Websuche über Exa (externer Dienst, kein API-Schlüssel nötig, ~500 Tokens Kontext)
+export OPENCODE_ENABLE_EXA=1
+OPENCODE_BIN="$(command -v opencode || echo "$HOME/.opencode/bin/opencode")"
+exec "$OPENCODE_BIN" "$@"

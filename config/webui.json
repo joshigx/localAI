@@ -1,0 +1,3 @@
+{
+  "mcpServers": "[{\"id\": \"exa\", \"enabled\": true, \"url\": \"https://mcp.exa.ai/mcp\", \"name\": \"exa\", \"displayName\": \"Exa Websuche\", \"useProxy\": false}]"
+}

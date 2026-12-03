@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Claude Code mit dem lokalen Modell (llama-server auf Port 8080) statt mit Claude.
+# Vorher in einem anderen Terminal starten:  ./start.sh code
+#
+# Nutzt ein eigenes, schlankes Profil (~/.claude-local): keine Plugins, MCP-Server oder Hooks
+# aus deinem normalen Claude Code, damit der Kontext des kleinen Modells nicht vollläuft.
+# Dein normales `claude` (mit Claude-Login) bleibt davon unberührt.
+#
+# Hinweis: Anthropic unterstützt den Betrieb mit Nicht-Claude-Modellen offiziell nicht.
+# Es funktioniert, aber ohne Gewähr. Websuche und Remote Control gehen hier nicht.
+set -euo pipefail
+
+if ! curl -sf -o /dev/null http://127.0.0.1:8080/health; then
+  echo "Kein lokaler Server auf Port 8080. Erst in einem anderen Terminal starten:"
+  echo "  $(dirname "$(readlink -f "$0")")/start.sh code"
+  exit 1
+fi
+
+export CLAUDE_CONFIG_DIR="$HOME/.claude-local"
+export ANTHROPIC_BASE_URL="http://127.0.0.1:8080"
+export ANTHROPIC_AUTH_TOKEN="local"
+export ANTHROPIC_API_KEY=""
+export ANTHROPIC_MODEL="qwen3.5-9b"
+export ANTHROPIC_DEFAULT_HAIKU_MODEL="qwen3.5-9b"
+export CLAUDE_CODE_SUBAGENT_MODEL="qwen3.5-9b"
+# Muss zum Kontext von ./start.sh code passen (65536), sonst merkt Claude Code nicht, wann es zusammenfassen muss
+export CLAUDE_CODE_MAX_CONTEXT_TOKENS=65536
+export CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1
+export CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1
+export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+
+exec claude --strict-mcp-config --model qwen3.5-9b "$@"

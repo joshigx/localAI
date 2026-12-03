@@ -1,0 +1,7 @@
+# Python-Sandbox für den Browser-Chat (llama-server --tools exec_shell_command)
+# Bauen:  podman build -t localai-python container/
+FROM docker.io/library/python:3.13-slim
+RUN pip install --no-cache-dir numpy sympy scipy pandas mpmath
+RUN useradd -m -u 1000 rechner
+USER rechner
+WORKDIR /home/rechner
